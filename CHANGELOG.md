@@ -4,6 +4,23 @@ All notable changes to **Arch Linux ARM for Xiaomi Pad 5 (nabu)** are documented
 
 ---
 
+## [Build 2026-11-22]
+
+### ⚙️ Kernel & Boot
+- **Kernel 7.3.5-4:** Cumulative **7.3.4 → 7.3.5** update.
+  - **7.3.4-0 / 7.3.4-1:** Linux 7.3.4 base with PDC s2idle wake, camera clock/regulator fixes, Iris VPU power/IOVA locking, touch, audio, and Type-C resume fixes.
+  - **7.3.5-0:** Linux 7.3.5 base with TPIDR2_EL0 suspend handling, WCN3990 Bluetooth NVM fixes, DSP probe guards, F2FS/CMA/GUP hardening, and 24-bit mic support.
+  - **7.3.5-1:** Added IDTP9418 wireless stylus charger `.poll()` support and corrected packaging/docs.
+  - **7.3.5-2:** Restored H.264/HEVC hardware decode on legacy VPU5 by skipping restricted IOVA, fixed BMS charger disconnect reporting, and improved CI resolver/install handling.
+  - **7.3.5-3:** Defaulted suspend to `s2idle` to avoid `deep` auto-wake.
+  - **7.3.5-4:** Added Iris VP9 extradata DMA and Gen1 format/buffer fixes for stable VP9 1080p/2K/4K decode up to 135fps.
+
+### 🖥️ Desktop & Apps
+- **nabu-tablet-mode 1.0.0-13:** Pogo keyboard cover is now enabled by default.
+- **pipewire-libcamera 1:1.6.11-3 / gst-plugin-libcamera 0.7.2-5:** Added OS-level camera rotation for third-party apps via PipeWire `VideoTransform` metadata and GStreamer `GST_TAG_IMAGE_ORIENTATION`; follows Camera Studio's nabu screen/sensor mapping with no separate rotation app or config.
+
+---
+
 ## [Build 2026-11-20]
 
 ### ⚙️ Kernel & Boot
