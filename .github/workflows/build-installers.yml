@@ -494,7 +494,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: nabu-aloha-uefi
-          path: ./repo/DBKP/uefi.img
+          path: ./DBKP/uefi.img
           retention-days: 90
           compression-level: 5
 
