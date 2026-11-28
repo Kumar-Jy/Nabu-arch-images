@@ -4,6 +4,21 @@ All notable changes to **Arch Linux ARM for Xiaomi Pad 5 (nabu)** are documented
 
 ---
 
+## [Build 2026-11-28]
+
+### ⚙️ Kernel & Boot
+- **Kernel 7.3.6-1:** Updated installer default from 7.3.5-4 to the latest `[nabu]` kernel package.
+
+### 🧩 Installer
+- Replaced `SM8150_EFI.fd` and moved the UEFI boot image to `DBKP/uefi.img`.
+- Secure Boot temporarily flashes `uefi.img`; Windows keeps stock boot as failure fallback, then flashes patched boot after setup.
+- Normalized `efi` and boot-image staging through single source directories.
+
+### 🖥️ Hyprland
+- Build `gtklock-virtkb-module` from source; no package exists in configured repos.
+
+---
+
 ## [Build 2026-11-22]
 
 ### ⚙️ Kernel & Boot

@@ -8,9 +8,9 @@ on:
         type: boolean
         default: false
       kernel_version:
-        description: "Kernel version to install (e.g. 7.3.5-4); empty = latest in [nabu] repo"
+        description: "Kernel version to install (e.g. 7.3.6-1); empty = latest in [nabu] repo"
         type: string
-        default: "7.3.5-4"
+        default: "7.3.6-1"
         required: false
       nightly_kernel_url:
         description: "URL to a ZIP containing kernel/headers (nightly.link); empty = use repo/version"
@@ -451,7 +451,6 @@ jobs:
           resize2fs rootfs.img -M
           mkdir -p ./images
           mv ./rootfs.img ./images/
-          cp ./repo/base/overlay/opt/nabu/alohauefi.img ./images/alohauefi.img
           mv ./repo/bin ./bin
           mv ./repo/DBKP ./DBKP
           mv ./repo/META-INF ./META-INF
@@ -491,11 +490,11 @@ jobs:
           retention-days: 90
           compression-level: 5
 
-      - name: Upload Aloha UEFI artifact
+      - name: Upload UEFI boot image artifact
         uses: actions/upload-artifact@v7
         with:
           name: nabu-aloha-uefi
-          path: ./repo/base/overlay/opt/nabu/alohauefi.img
+          path: ./repo/DBKP/uefi.img
           retention-days: 90
           compression-level: 5
 
@@ -629,7 +628,6 @@ jobs:
           resize2fs rootfs.img -M
           mkdir -p ./images
           mv ./rootfs.img ./images/
-          cp ./repo/base/overlay/opt/nabu/alohauefi.img ./images/alohauefi.img
           mv ./repo/bin ./bin
           mv ./repo/DBKP ./DBKP
           mv ./repo/META-INF ./META-INF
@@ -731,7 +729,12 @@ jobs:
             sleep 5
           done
           pacman -S --noconfirm hyprland hyprlock hypridle hyprpaper hyprcursor xdg-desktop-portal-hyprland waybar swaync kitty pipewire pipewire-pulse pipewire-jack wireplumber pipewire-libcamera gst-plugin-pipewire gst-plugin-libcamera gst-plugins-good libcamera-tools brightnessctl ttf-jetbrains-mono ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji otf-font-awesome python-gobject python-dbus polkit-kde-agent sddm-nabu nabu-tablet-mode nabu-autobrightness camera-studio system-monitor nabu-torch stylus-popup nautilus gvfs file-roller blueman network-manager-applet starship fastfetch breeze-gtk breeze-cursors gtklock
-          pacman -S --noconfirm gtklock-virtkb-module || true
+          pacman -S --noconfirm --needed base-devel git gtk3
+          git clone --depth 1 https://github.com/progandy/gtklock-virtkb-module.git /tmp/gtklock-virtkb-module
+          make -C /tmp/gtklock-virtkb-module PREFIX=/usr
+          make -C /tmp/gtklock-virtkb-module PREFIX=/usr install
+          test -f /usr/lib/gtklock/virtkb-module.so
+          rm -rf /tmp/gtklock-virtkb-module
           pacman -S --noconfirm wvkbd || pacman -S --noconfirm --overwrite "/etc/xdg/*" oskb || true
           pacman -S --noconfirm rofi-wayland || pacman -S --noconfirm wofi
           pacman -S --noconfirm wlogout || true
@@ -744,7 +747,14 @@ jobs:
         run: |
           sudo cp ./repo/hyprland/overlay/* -r ./mountpoint/
           sudo arch-chroot ./mountpoint bash - <<'EOF'
+          set -e
           /overlay-post-apply
+          test -f /home/user/.config/hypr/hyprland.lua
+          test ! -e /home/user/.config/hypr/hyprland.conf
+          test -f /home/user/.config/hypr/hypridle.conf
+          test -f /home/user/.config/gtklock/config.ini
+          test -x /usr/bin/nabu-lock
+          test -f /usr/lib/gtklock/virtkb-module.so
           rm /overlay-post-apply
           EOF
 
@@ -791,7 +801,6 @@ jobs:
           resize2fs rootfs.img -M
           mkdir -p ./images
           mv ./rootfs.img ./images/
-          cp ./repo/base/overlay/opt/nabu/alohauefi.img ./images/alohauefi.img
           mv ./repo/bin ./bin
           mv ./repo/DBKP ./DBKP
           mv ./repo/META-INF ./META-INF

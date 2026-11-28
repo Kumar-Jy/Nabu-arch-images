@@ -15,7 +15,7 @@ fi
 
 ROOTFS="$IMAGES_DIR/rootfs.img"
 ESP="$IMAGES_DIR/esp.img"
-UEFI="$IMAGES_DIR/alohauefi.img"
+UEFI="$DIR/DBKP/uefi.img"
 
 [ -f "$ROOTFS" ] || { echo "Error: rootfs image not found at $ROOTFS" >&2; exit 1; }
 [ -f "$ESP" ] || { echo "Error: esp image not found at $ESP" >&2; exit 1; }
@@ -43,16 +43,16 @@ else
     ESP_PART="cust"
 fi
 
-# 1. Flash Aloha UEFI to boot partition (both slots)
+# 1. Flash UEFI image to boot partition (both slots)
 if [ -f "$UEFI" ]; then
-    echo "==> Flashing Aloha UEFI ($UEFI) to boot_ab..."
+    echo "==> Flashing UEFI image ($UEFI) to boot_ab..."
     fastboot "$@" flash boot_ab "$UEFI" || {
         echo "fastboot flash boot_ab failed, attempting per-slot flash..."
         fastboot "$@" flash boot_a "$UEFI" || { echo "Error flashing boot_a"; exit 1; }
         fastboot "$@" flash boot_b "$UEFI" || { echo "Error flashing boot_b"; exit 1; }
     }
 else
-    echo "Note: alohauefi.img not found in images/, skipping boot partition flash."
+    echo "Note: DBKP/uefi.img not found, skipping boot partition flash."
 fi
 
 # 2. Erase target partitions

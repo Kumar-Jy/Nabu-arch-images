@@ -4,6 +4,9 @@ set -e
 # Make helper scripts executable
 chmod 755 /usr/bin/nabu-* 2>/dev/null || true
 
+# Remove legacy config that Hyprland 0.57+ cannot parse
+rm -f /home/user/.config/hypr/hyprland.conf /etc/skel/.config/hypr/hyprland.conf
+
 # Seed skeleton configuration to default user home
 if [ -d /etc/skel/.config ]; then
     mkdir -p /home/user/.config

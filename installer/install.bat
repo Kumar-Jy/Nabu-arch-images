@@ -30,6 +30,9 @@ echo(
 if not exist "%~dp0boot.img" echo boot.img not found for Android recovery fallback. & exit /b 1
 if not exist "%~dp0sta.exe" echo sta.exe not found for Android recovery fallback. & exit /b 1
 
+echo Flashing stock boot as failure fallback...
+"%~dp0sta.exe" -p "%~dp0stockboot.img" -n || goto fail
+
 echo Running CHKDSK on the current drive...
 chkdsk %~d0 /F /X
 echo CHKDSK complete.
@@ -101,6 +104,8 @@ echo ==========================================================
 echo Installation completed. Rebooting into Windows in 5 seconds.
 echo Script written by @Kumar_Jy, and @bibarub
 echo ==========================================================
+echo Restoring patched boot image...
+"%~dp0sta.exe" -p "%~dp0boot.img" -n || goto fail
 echo(
 echo ==========================================================
 echo           Cleaning installation files........
@@ -109,8 +114,8 @@ rmdir /s /q "%~dp0" & wpeutil reboot
 exit
 
 :fail
-"%~dp0sta.exe" -p "%~dp0boot.img" -n 
-echo Take a picture of the error, force reboot and ask for help on Telegram @wininstaller or @woahelperchat
+echo Installation failed. Take a picture of the error,
+echo force reboot and ask for help on Telegram
 pause
 exit /b 1
 :addbootentry

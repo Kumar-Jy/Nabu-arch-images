@@ -1,6 +1,6 @@
 {
     "label" : "lock",
-    "action" : "hyprlock",
+    "action" : "/usr/bin/nabu-lock",
     "text" : "Lock",
     "keybind" : "l"
 }

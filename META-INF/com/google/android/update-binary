@@ -35,6 +35,11 @@ mke2fs="$tmp/bin/mke2fs";
 mkfs_fat="$tmp/bin/mkfs_fat";
 bcdctl="$tmp/bin/bcdctl";
 BCD="$tmp/esp/EFI/Microsoft/Boot/BCD";
+dbkp_dir="$tmp/DBKP";
+efi_dir="$tmp/efi";
+win_installer="$tmp/win/installer";
+uefi_img="$dbkp_dir/uefi.img";
+stockboot_img="$dbkp_dir/stockboot.img";
 
 unzip -o "$ZIPFILE" "bin/*" -d "$tmp" || abort "Failed to extract bin";
 chmod -R 0777 "$tmp";
@@ -80,26 +85,34 @@ if mount | grep -q " $esp_part "; then
 fi;
 mount "$esp_part" "$tmp/esp" || abort "Failed to mount ESP partition";
 
+unzip -o "$ZIPFILE" "efi/*" -d "$tmp" || abort "Failed to extract efi";
+if ! ls "$efi_dir/"* >/dev/null 2>&1; then
+  cp -rf "$tmp/esp/EFI/." "$efi_dir/" || abort "Failed to extract efi from esp";
+  rm -rf "$efi_dir/Microsoft";
+fi;
+
 ui_print "Verifying present bootloader configuration";
 if [ -f "$BCD" ] && ! $bcdctl --check "$BCD" 2>/dev/null | grep -q "testsigning"; then
+  secureboot=true;
   ui_print "Secure Boot configuration detected. Proceeding to disable it.";
   umount -lf "$win_part" 2>/dev/null;
   mkdir -p "$tmp/win" && mount.ntfs "$win_part" "$tmp/win" || abort "Failed to mount Windows";
   unzip -o "$ZIPFILE" "installer/*" -d "$tmp/win" || abort "Failed to extract installer files";
-  unzip -o "$ZIPFILE" "efi/*" -d "$tmp/win/installer" || abort "Failed to extract installer into Windows";
-  if ! ls "$tmp/win/installer/efi/"* >/dev/null 2>&1; then
-    cp -rf "$tmp/esp/EFI/." "$tmp/win/installer/efi/" || abort "Failed to extract efi from esp";
-    rm -rf "$tmp/win/installer/efi/Microsoft";
-  fi;
+  mkdir -p "$win_installer/efi";
+  cp -rf "$efi_dir/." "$win_installer/efi/" || abort "Failed to stage efi in Windows installer";
   umount -lf "$esp_part" || abort "Failed to unmount the ESP partition";
   dd if="$esp_part" of=/sdcard/esp_backup.img bs=64M || abort "Failed to backup esp image";
   #umount -lf "$esp_part" 2>/dev/null;
   #"$mkfs_fat" -F32 -s1 "$esp_part" -n ESPNABU || abort "Failed to format ESP partition";
-  dd if="$tmp/win/installer/pe.img" of="$esp_part" bs=64M || abort "Failed to dump pe image";
-  dd if="${boot_part}${slot}" of="$tmp/win/installer/boot.img" bs=64M || abort "Failed to dump boot image";
+  dd if="$win_installer/pe.img" of="$esp_part" bs=64M || abort "Failed to dump pe image";
+  mkdir -p "$dbkp_dir";
+  dd if="${boot_part}${slot}" of="$stockboot_img" bs=64M || abort "Failed to dump stockboot image";
+  # Windows flashes stockboot.img first, then patched boot.img after setup.
 else
+  secureboot=false;
   ui_print "Un-secure boot configuration found";
-  unzip -o "$ZIPFILE" "efi/*" -d "$tmp/esp" || abort "Failed to extract efi"
+  mkdir -p "$tmp/esp/efi";
+  cp -rf "$efi_dir/." "$tmp/esp/efi/" || abort "Failed to stage efi on ESP"
 fi;
 
 # If there is separate boot.img need to be flashed
@@ -112,7 +125,6 @@ else
   dd if="$tmp/images/boot.img" of="$cust_part" || abort "Failed to flash boot.img to cust partition!";
 fi;
 
-umount -lf "$esp_part" "$win_part" 2>/dev/null;
 ui_print " ";
 ui_print "Boot configuration setup completed!";
 
@@ -131,16 +143,19 @@ ui_print "Unpacking the DBKP installer...";
 
 unzip -o "$ZIPFILE" "DBKP/*" -d "$tmp" || abort "Failed to extract DBKP!";
 
-cd "$tmp/DBKP";
+cd "$dbkp_dir";
 uefipayload=`(ls *_EFI.fd) 2>/dev/null`;
 dbkpcfg=`(ls DualBoot.*.cfg) 2>/dev/null`;
 shellcode=`(ls ShellCode.*.bin) 2>/dev/null`;
 [ "$uefipayload" ] || abort "No UEFI payload found in zip!";
 [ "$dbkpcfg" ] || abort "No DBKP config found in zip!";
 [ "$shellcode" ] || abort "No DBKP shellcode found in zip!";
+if [ "$secureboot" = true ]; then
+  [ -f "$uefi_img" ] || abort "No uefi.img found in DBKP!";
+fi;
 
-tool="$tmp/DBKP/magiskboot";
-patcher="$tmp/DBKP/DualBootKernelPatcher";
+tool="$dbkp_dir/magiskboot";
+patcher="$dbkp_dir/DualBootKernelPatcher";
 chmod 755 "$tool";
 chmod 755 "$patcher";
 
@@ -172,13 +187,24 @@ ui_print "Current slot: $slot.";
 # fi;
 
 blockdev --setrw "$target$slot";
-cat new-boot.img /dev/zero > "$target$slot" 2>/dev/null || true;
+if [ "$secureboot" = true ]; then
+  cp -f "$stockboot_img" "$win_installer/stockboot.img" || abort "Failed to copy stock boot image to win/installer";
+  cp -f "$dbkp_dir/new-boot.img" "$win_installer/boot.img" || abort "Failed to copy patched boot image to win/installer";
+  ui_print "Secure Boot: staged stock and patched boot images in win/installer";
+  ui_print "Secure Boot: temporarily flashing uefi.img to $name$slot...";
+  # WinPE installer restores stock boot, then patched boot after setup.
+  dd if="$uefi_img" of="$target$slot" bs=4M || abort "Failed to flash uefi.img";
+  sync;
+  umount -lf "$win_part" 2>/dev/null;
+else
+  cat new-boot.img /dev/zero > "$target$slot" 2>/dev/null || true;
+fi;
 rm -f new-boot.img;
 
 if [ "$uefipayload" ]; then
   ui_print " ";
   ui_print "Image patching complete!";
 fi;
-
+umount -lf "$esp_part" 2>/dev/null;
 ui_print " ";
 ui_print "Done flashing EFI!";

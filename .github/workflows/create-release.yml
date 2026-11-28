@@ -197,7 +197,7 @@ jobs:
           > - \`arch-nabu-installer-hyprland.zip\` — Direct TWRP-flashable installer zip for Hyprland Touch Edition
           > - \`arch-nabu-rootfs-base.img.gz\` — Base Arch Linux ARM rootfs image (compressed ext4)
           > - \`nabu-arch-rEFInd.zip\` — Multi-boot UEFI bootloader
-          > - \`alohauefi.img\` — Aloha UEFI boot image for single-boot / fastboot flashing
+          > - \`uefi.img\` — UEFI boot image for single-boot / fastboot flashing
           > - \`get-plasma.sh\` / \`get-gnome.sh\` / \`get-hyprland.sh\` / \`get-base.sh\` — Direct CLI download scripts
 
           BODY
@@ -318,10 +318,8 @@ jobs:
           echo "Fetching rEFInd bootloader..."
           curl -fL --retry 3 "https://nightly.link/$REPO/actions/runs/$RUN_ID/nabu-arch-rEFInd.zip" -o release-assets/nabu-arch-rEFInd.zip || true
 
-          if [ -f base/overlay/opt/nabu/alohauefi.img ]; then
-            cp base/overlay/opt/nabu/alohauefi.img release-assets/alohauefi.img
-          else
-            curl -fL --retry 3 "https://nightly.link/$REPO/actions/runs/$RUN_ID/alohauefi.img" -o release-assets/alohauefi.img || true
+          if [ -f DBKP/uefi.img ]; then
+            cp DBKP/uefi.img release-assets/uefi.img
           fi
 
           echo "Fetching Hyprland installer zip..."

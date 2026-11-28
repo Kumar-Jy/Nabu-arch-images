@@ -13,7 +13,7 @@ if exist "%DIR%images\rootfs.img" (
 
 set "ROOTFS=%IMAGES_DIR%rootfs.img"
 set "ESP=%IMAGES_DIR%esp.img"
-set "UEFI=%IMAGES_DIR%alohauefi.img"
+set "UEFI=%DIR%DBKP\uefi.img"
 
 if not exist "%ROOTFS%" (
     echo Error: rootfs image not found at %ROOTFS%
@@ -48,14 +48,14 @@ if "%ROOT_PART%"=="userdata" (
 )
 
 if exist "%UEFI%" (
-    echo Flashing Aloha UEFI to boot_ab...
+    echo Flashing UEFI image to boot_ab...
     fastboot %* flash boot_ab "%UEFI%" || (
         echo Flashing per-slot boot_a and boot_b...
         fastboot %* flash boot_a "%UEFI%" || exit /b 1
         fastboot %* flash boot_b "%UEFI%" || exit /b 1
     )
 ) else (
-    echo Note: alohauefi.img not found, skipping boot partition flash.
+    echo Note: DBKP\uefi.img not found, skipping boot partition flash.
 )
 
 echo Erasing %ROOT_PART% and %ESP_PART%...
