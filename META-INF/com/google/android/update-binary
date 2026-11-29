@@ -41,6 +41,16 @@ win_installer="$tmp/win/installer";
 uefi_img="$dbkp_dir/uefi.img";
 stockboot_img="$dbkp_dir/stockboot.img";
 
+verify_boot() {
+  ui_print "Verifying current boot partition...";
+  size=$($tool verify "$target$slot" 2>&1 | grep "KERNEL_SZ" | awk -F'[][]' '{print $2}');
+  if [ -n "$size" ] && [ "$size" -lt 5000000 ]; then
+    abort "Active slot has UEFI boot image! Flash Android boot image then flash this zip again.";
+  else
+    ui_print "Active slot has Android boot image";
+  fi;
+}
+
 unzip -o "$ZIPFILE" "bin/*" -d "$tmp" || abort "Failed to extract bin";
 chmod -R 0777 "$tmp";
 
@@ -102,8 +112,6 @@ if [ -f "$BCD" ] && ! $bcdctl --check "$BCD" 2>/dev/null | grep -q "testsigning"
   cp -rf "$efi_dir/." "$win_installer/efi/" || abort "Failed to stage efi in Windows installer";
   umount -lf "$esp_part" || abort "Failed to unmount the ESP partition";
   dd if="$esp_part" of=/sdcard/esp_backup.img bs=64M || abort "Failed to backup esp image";
-  #umount -lf "$esp_part" 2>/dev/null;
-  #"$mkfs_fat" -F32 -s1 "$esp_part" -n ESPNABU || abort "Failed to format ESP partition";
   dd if="$win_installer/pe.img" of="$esp_part" bs=64M || abort "Failed to dump pe image";
   mkdir -p "$dbkp_dir";
   dd if="${boot_part}${slot}" of="$stockboot_img" bs=64M || abort "Failed to dump stockboot image";
@@ -165,6 +173,7 @@ ui_print "Current slot: $slot.";
 
 # if [ "$slot" ]; then
   if [ "$uefipayload" ]; then
+    verify_boot;
     ui_print "Running image patcher on $name$slot...";
     dd if="$target$slot" of=boot.img || abort "Failed to dump image!";
 
@@ -205,6 +214,6 @@ if [ "$uefipayload" ]; then
   ui_print " ";
   ui_print "Image patching complete!";
 fi;
-umount -lf "$esp_part" 2>/dev/null;
+umount -lf "win_part" "$esp_part" 2>/dev/null;
 ui_print " ";
 ui_print "Done flashing EFI!";

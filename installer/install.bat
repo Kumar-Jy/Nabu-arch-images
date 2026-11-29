@@ -117,7 +117,7 @@ exit
 echo Installation failed. Take a picture of the error,
 echo force reboot and ask for help on Telegram
 pause
-exit /b 1
+
 :addbootentry
 bcdboot %~1\Windows /s S: /f UEFI || exit /b 1
 if not "%secureboot%"=="TRUE" (
