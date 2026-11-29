@@ -1,0 +1,40 @@
+--- a/main.go	2026-11-29 13:16:36.430759228 +0530
++++ b/main.go	2026-11-29 12:44:41.203690062 +0530
+@@ -42,6 +42,7 @@
+ 	exclusions       []string
+ 	hyprlandMonitors []monitor
+ 	beenScrolled     bool
++	lastButtonPress  time.Time
+ 	firstPowerBtn    *gtk.Button
+ )
+ 
+--- a/uicomponents.go	2026-11-29 13:16:36.430759228 +0530
++++ b/uicomponents.go	2026-11-29 12:44:51.253243493 +0530
+@@ -5,6 +5,7 @@
+ 	"io/fs"
+ 	"path/filepath"
+ 	"strings"
++	"time"
+ 
+ 	"github.com/diamondburned/gotk4-layer-shell/pkg/gtklayershell"
+ 
+@@ -299,14 +300,17 @@
+ 	}
+ 
+ 	button.Connect("button-press-event", func() {
+-		// if not scrolled from now on, we will allow launching apps on button-release-event
++		// A genuine tap resets the scroll guard and records when the tap began.
+ 		beenScrolled = false
++		lastButtonPress = time.Now()
+ 	})
+ 
+ 	button.Connect("button-release-event", func(btn *gtk.Button, event *gdk.Event) bool {
+ 		btnEvent := event.AsButton()
+ 		if btnEvent.Button() == 1 {
+-			if !beenScrolled {
++			// Kinetic scrolling can still nudge the adjustment between press and
++			// release on a touchscreen. Treat a quick press/release as a tap.
++			if !beenScrolled || time.Since(lastButtonPress) < 350*time.Millisecond {
+ 				launch(exec, terminal, true)
+ 				return true
+ 			}

@@ -15,6 +15,7 @@
     ],
     "modules-right": [
         "custom/keyboard",
+        "custom/screenshot",
         "custom/rotate",
         "network",
         "bluetooth",
@@ -27,7 +28,7 @@
     ],
     "custom/launcher": {
         "format": "",
-        "on-click": "pkill rofi || pkill wofi || rofi -show drun || wofi --show drun",
+        "on-click": "/usr/local/bin/nabu-app-drawer",
         "tooltip": false
     },
     "hyprland/workspaces": {
@@ -88,6 +89,14 @@
         "format": "",
         "on-click": "/usr/bin/nabu-osk-toggle",
         "tooltip": false
+    },
+    "custom/screenshot": {
+        "format": "󰄀",
+        "on-click": "/usr/local/bin/nabu-screenshot",
+        "on-click-right": "/usr/local/bin/nabu-screenshot region",
+        "on-click-middle": "/usr/local/bin/nabu-screenshot copy",
+        "tooltip": true,
+        "tooltip-format": "Tap: full screenshot  •  Right: select region  •  Middle: copy"
     },
     "custom/rotate": {
         "format": "{}",

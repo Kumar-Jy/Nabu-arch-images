@@ -717,6 +717,7 @@ jobs:
 
       - name: Install Hyprland Desktop
         run: |
+          sudo cp ./repo/hyprland/patches/nwg-drawer-touch-tap.patch ./mountpoint/tmp/nwg-drawer-touch-tap.patch
           sudo arch-chroot ./mountpoint bash - <<'EOF'
           set -e
           n=0
@@ -728,8 +729,8 @@ jobs:
             fi
             sleep 5
           done
-          pacman -S --noconfirm hyprland hyprlock hypridle hyprpaper hyprcursor xdg-desktop-portal-hyprland waybar swaync kitty pipewire pipewire-pulse pipewire-jack wireplumber pipewire-libcamera gst-plugin-pipewire gst-plugin-libcamera gst-plugins-good libcamera-tools brightnessctl ttf-jetbrains-mono ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji otf-font-awesome python-gobject python-dbus polkit-kde-agent sddm-nabu nabu-tablet-mode nabu-autobrightness camera-studio system-monitor nabu-torch stylus-popup nautilus gvfs file-roller blueman network-manager-applet starship fastfetch breeze-gtk breeze-cursors gtklock
-          pacman -S --noconfirm --needed base-devel git gtk3
+          pacman -S --noconfirm hyprland hyprlock hypridle hyprpaper hyprcursor xdg-desktop-portal-hyprland waybar swaync kitty pipewire pipewire-pulse pipewire-jack wireplumber pipewire-libcamera gst-plugin-pipewire gst-plugin-libcamera gst-plugins-good libcamera-tools brightnessctl ttf-jetbrains-mono ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji otf-font-awesome python-gobject python-dbus polkit-kde-agent sddm-nabu nabu-tablet-mode nabu-autobrightness camera-studio system-monitor nabu-torch stylus-popup nautilus gvfs file-roller blueman network-manager-applet starship fastfetch breeze-gtk breeze-cursors gtklock nwg-drawer grim slurp wl-clipboard libnotify papirus-icon-theme
+          pacman -S --noconfirm --needed base-devel git gtk3 go
           git clone --depth 1 https://github.com/progandy/gtklock-virtkb-module.git /tmp/gtklock-virtkb-module
           make -C /tmp/gtklock-virtkb-module PREFIX=/usr
           make -C /tmp/gtklock-virtkb-module PREFIX=/usr install
@@ -739,6 +740,15 @@ jobs:
           pacman -S --noconfirm rofi-wayland || pacman -S --noconfirm wofi
           pacman -S --noconfirm wlogout || true
           pacman -S --noconfirm hyprgrass || true
+          echo "::group::Build patched nwg-drawer (touch tap fix)"
+          git clone --depth 1 https://github.com/nwg-piotr/nwg-drawer.git /tmp/nwg-drawer-src
+          cd /tmp/nwg-drawer-src
+          patch -p1 < /tmp/nwg-drawer-touch-tap.patch
+          go build -o /usr/local/bin/nwg-drawer .
+          chmod 755 /usr/local/bin/nwg-drawer
+          cd /
+          rm -rf /tmp/nwg-drawer-src /tmp/nwg-drawer-touch-tap.patch
+          echo "::endgroup::"
           systemctl --global enable nabu-autobrightness.service
           systemctl --global enable stylus-popup.service || true
           EOF

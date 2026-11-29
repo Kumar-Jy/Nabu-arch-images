@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Screenshot
+GenericName=Take Screenshot
+Comment=Capture the screen or a selected region
+Exec=/usr/local/bin/nabu-screenshot
+Icon=camera
+Terminal=false
+Type=Application
+Categories=Utility;Graphics;Photography;
+Keywords=screenshot;screen;capture;image;nabu;
+StartupNotify=true

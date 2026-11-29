@@ -1,0 +1,8 @@
+#!/bin/sh
+# Toggle the touch-friendly app drawer (nwg-drawer) on Hyprland.
+if pgrep -x nwg-drawer >/dev/null 2>&1; then
+    pkill -x nwg-drawer
+else
+    exec /usr/local/bin/nwg-drawer -wm hyprland -term kitty -fm nautilus -i Papirus \
+        -c 5 -is 72 -spacing 20 -closebtn right
+fi

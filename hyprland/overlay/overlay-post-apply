@@ -8,6 +8,13 @@ chmod 755 /usr/bin/nabu-* 2>/dev/null || true
 rm -f /home/user/.config/hypr/hyprland.conf /etc/skel/.config/hypr/hyprland.conf
 
 # Seed skeleton configuration to default user home
+# useradd -m runs before this overlay is applied, so the shell dotfiles
+# in /etc/skel/ must be copied explicitly to the existing user's home.
+if [ -f /etc/skel/.bashrc ]; then
+    cp -f /etc/skel/.bashrc /home/user/.bashrc
+    chown user:user /home/user/.bashrc
+fi
+
 if [ -d /etc/skel/.config ]; then
     mkdir -p /home/user/.config
     cp -a /etc/skel/.config/. /home/user/.config/ 2>/dev/null || true
@@ -45,4 +52,8 @@ fi
 
 if [ -f /usr/lib/systemd/user/nabu-hypr-rotate.service ]; then
     systemctl --global enable nabu-hypr-rotate.service 2>/dev/null || true
+fi
+
+if [ -f /usr/lib/systemd/user/nabu-speaker-volume.service ]; then
+    systemctl --global enable nabu-speaker-volume.service 2>/dev/null || true
 fi

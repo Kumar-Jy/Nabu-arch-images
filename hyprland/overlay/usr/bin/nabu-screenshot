@@ -1,0 +1,34 @@
+#!/bin/sh
+# Screenshot helper for Hyprland/Wayland.
+#   full            -> save full screen to Pictures/Screenshots
+#   region          -> select a region, save it
+#   copy            -> copy full screen to clipboard
+#   region-copy     -> select a region, copy it to clipboard
+set -e
+
+DIR="$HOME/Pictures/Screenshots"
+mkdir -p "$DIR"
+FILE="$DIR/$(date +%Y%m%d-%H%M%S).png"
+
+notify() {
+    notify-send -a "Screenshot" "$1" "$2" 2>/dev/null || true
+}
+
+case "$1" in
+    region)
+        grim -g "$(slurp)" "$FILE"
+        notify "Screenshot saved" "$(basename "$FILE")"
+        ;;
+    copy)
+        grim - | wl-copy >/dev/null 2>&1
+        notify "Screenshot copied" "Full screen copied to clipboard"
+        ;;
+    region-copy)
+        grim -g "$(slurp)" - | wl-copy >/dev/null 2>&1
+        notify "Screenshot copied" "Selected region copied to clipboard"
+        ;;
+    *)
+        grim "$FILE"
+        notify "Screenshot saved" "$(basename "$FILE")"
+        ;;
+esac

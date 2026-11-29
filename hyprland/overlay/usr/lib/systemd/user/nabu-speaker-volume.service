@@ -1,0 +1,11 @@
+[Unit]
+Description=Set Nabu speaker hardware volume to 100%
+After=wireplumber.service pipewire.service
+Wants=wireplumber.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/pactl set-sink-volume alsa_output.platform-sound.HiFi__Speaker__sink 100%
+
+[Install]
+WantedBy=default.target

@@ -24,7 +24,7 @@ hl.monitor({
 
 local terminal    = "kitty"
 local fileManager = "nautilus"
-local menu        = "which rofi >/dev/null 2>&1 && rofi -show drun || wofi --show drun"
+local menu        = "/usr/local/bin/nabu-app-drawer"
 
 -------------------
 ---- AUTOSTART ----
@@ -172,10 +172,20 @@ hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))
 hl.bind(mainMod .. " + S", hl.dsp.window.move({ workspace = "special:magic" }))
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.focus({ workspace = "special:magic" }))
 hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd(menu))
+hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("/usr/local/bin/nabu-screenshot"))
+hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd("/usr/local/bin/nabu-screenshot region"))
+hl.bind(mainMod .. " + CTRL + P", hl.dsp.exec_cmd("/usr/local/bin/nabu-screenshot copy"))
 hl.bind(mainMod .. " + K", hl.dsp.exec_cmd("/usr/bin/nabu-osk-toggle"))
 hl.bind(mainMod .. " + O", hl.dsp.exec_cmd("/usr/bin/nabu-rotate-toggle"))
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("/usr/bin/nabu-lock"))
 hl.bind(mainMod .. " + ESCAPE", hl.dsp.exec_cmd("wlogout"))
+
+-- Screenshots (grim + slurp + wl-clipboard)
+hl.bind("PRINT",                 hl.dsp.exec_cmd("/usr/local/bin/nabu-screenshot"))
+hl.bind("SHIFT + PRINT",         hl.dsp.exec_cmd("/usr/local/bin/nabu-screenshot region"))
+hl.bind("CTRL + PRINT",          hl.dsp.exec_cmd("/usr/local/bin/nabu-screenshot copy"))
+hl.bind("CTRL + SHIFT + PRINT",  hl.dsp.exec_cmd("/usr/local/bin/nabu-screenshot region-copy"))
+
 hl.bind("XF86PowerOff", hl.dsp.exec_cmd("pkill -x wlogout || wlogout"), { locked = true })
 
 -- Hardware buttons (Volume & Brightness)
