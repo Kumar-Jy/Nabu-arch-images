@@ -717,7 +717,9 @@ jobs:
 
       - name: Install Hyprland Desktop
         run: |
-          sudo cp ./repo/hyprland/patches/nwg-drawer-touch-tap.patch ./mountpoint/tmp/nwg-drawer-touch-tap.patch
+          # Do not stage the patch in /tmp: arch-chroot rebinds /run (where the
+          # rootfs /tmp resolves), hiding host-copied files from the chroot.
+          sudo cp ./repo/hyprland/patches/nwg-drawer-touch-tap.patch ./mountpoint/root/nwg-drawer-touch-tap.patch
           sudo arch-chroot ./mountpoint bash - <<'EOF'
           set -e
           n=0
@@ -741,13 +743,16 @@ jobs:
           pacman -S --noconfirm wlogout || true
           pacman -S --noconfirm hyprgrass || true
           echo "::group::Build patched nwg-drawer (touch tap fix)"
+          test -f /root/nwg-drawer-touch-tap.patch || { echo "nwg-drawer patch missing in chroot" >&2; exit 1; }
           git clone --depth 1 https://github.com/nwg-piotr/nwg-drawer.git /tmp/nwg-drawer-src
           cd /tmp/nwg-drawer-src
-          patch -p1 < /tmp/nwg-drawer-touch-tap.patch
+          patch -p1 < /root/nwg-drawer-touch-tap.patch
+          grep -q 'lastButtonPress' main.go uicomponents.go || { echo "nwg-drawer patch did not apply" >&2; exit 1; }
           go build -o /usr/local/bin/nwg-drawer .
           chmod 755 /usr/local/bin/nwg-drawer
+          test -x /usr/local/bin/nwg-drawer
           cd /
-          rm -rf /tmp/nwg-drawer-src /tmp/nwg-drawer-touch-tap.patch
+          rm -rf /tmp/nwg-drawer-src /root/nwg-drawer-touch-tap.patch
           echo "::endgroup::"
           systemctl --global enable nabu-autobrightness.service
           systemctl --global enable stylus-popup.service || true
