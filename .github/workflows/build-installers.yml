@@ -769,6 +769,9 @@ jobs:
           test -f /home/user/.config/hypr/hypridle.conf
           test -f /home/user/.config/gtklock/config.ini
           test -x /usr/bin/nabu-lock
+          test -x /usr/bin/nabu-app-drawer
+          test -x /usr/bin/nabu-screenshot
+          ! grep -R -q '/usr/local/bin/nabu-' /home/user/.config /usr/share/applications
           test -f /usr/lib/gtklock/virtkb-module.so
           rm /overlay-post-apply
           EOF

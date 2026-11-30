@@ -2,7 +2,7 @@
 Name=Screenshot
 GenericName=Take Screenshot
 Comment=Capture the screen or a selected region
-Exec=/usr/local/bin/nabu-screenshot
+Exec=/usr/bin/nabu-screenshot
 Icon=camera
 Terminal=false
 Type=Application

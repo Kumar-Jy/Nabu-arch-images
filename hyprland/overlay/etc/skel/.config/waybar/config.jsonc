@@ -28,7 +28,7 @@
     ],
     "custom/launcher": {
         "format": "",
-        "on-click": "/usr/local/bin/nabu-app-drawer",
+        "on-click": "/usr/bin/nabu-app-drawer",
         "tooltip": false
     },
     "hyprland/workspaces": {
@@ -92,9 +92,9 @@
     },
     "custom/screenshot": {
         "format": "󰄀",
-        "on-click": "/usr/local/bin/nabu-screenshot",
-        "on-click-right": "/usr/local/bin/nabu-screenshot region",
-        "on-click-middle": "/usr/local/bin/nabu-screenshot copy",
+        "on-click": "/usr/bin/nabu-screenshot",
+        "on-click-right": "/usr/bin/nabu-screenshot region",
+        "on-click-middle": "/usr/bin/nabu-screenshot copy",
         "tooltip": true,
         "tooltip-format": "Tap: full screenshot  •  Right: select region  •  Middle: copy"
     },
