@@ -719,6 +719,7 @@ jobs:
         run: |
           # Do not stage the patch in /tmp: arch-chroot rebinds /run (where the
           # rootfs /tmp resolves), hiding host-copied files from the chroot.
+          sudo cp ./repo/hyprland/patches/gtklock-virtkb-v5.patch ./mountpoint/root/gtklock-virtkb-v5.patch
           sudo cp ./repo/hyprland/patches/nwg-drawer-touch-tap.patch ./mountpoint/root/nwg-drawer-touch-tap.patch
           sudo arch-chroot ./mountpoint bash - <<'EOF'
           set -e
@@ -733,11 +734,20 @@ jobs:
           done
           pacman -S --noconfirm hyprland hyprlock hypridle hyprpaper hyprcursor xdg-desktop-portal-hyprland waybar swaync kitty pipewire pipewire-pulse pipewire-jack wireplumber pipewire-libcamera gst-plugin-pipewire gst-plugin-libcamera gst-plugins-good libcamera-tools brightnessctl ttf-jetbrains-mono ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji otf-font-awesome python-gobject python-dbus polkit-kde-agent sddm-nabu nabu-tablet-mode nabu-autobrightness camera-studio system-monitor nabu-torch stylus-popup nautilus gvfs file-roller blueman network-manager-applet starship fastfetch breeze-gtk breeze-cursors gtklock nwg-drawer grim slurp wl-clipboard libnotify papirus-icon-theme
           pacman -S --noconfirm --needed base-devel git gtk3 go
-          git clone --depth 1 https://github.com/progandy/gtklock-virtkb-module.git /tmp/gtklock-virtkb-module
+          gtklock --version | grep -q '^gtklock v5'
+          echo "::group::Build gtklock virtual keyboard module for gtklock 5"
+          test -f /root/gtklock-virtkb-v5.patch || { echo "gtklock v5 patch missing in chroot" >&2; exit 1; }
+          git clone https://github.com/progandy/gtklock-virtkb-module.git /tmp/gtklock-virtkb-module
+          git -C /tmp/gtklock-virtkb-module checkout -q fafbef74
+          patch -d /tmp/gtklock-virtkb-module -p1 < /root/gtklock-virtkb-v5.patch
+          grep -q 'module_major_version = 5' /tmp/gtklock-virtkb-module/source.c
+          grep -q 'idle_command' /tmp/gtklock-virtkb-module/gtklock-module.h
           make -C /tmp/gtklock-virtkb-module PREFIX=/usr
           make -C /tmp/gtklock-virtkb-module PREFIX=/usr install
           test -f /usr/lib/gtklock/virtkb-module.so
-          rm -rf /tmp/gtklock-virtkb-module
+          nm -D /usr/lib/gtklock/virtkb-module.so | grep -q ' module_major_version$'
+          rm -rf /tmp/gtklock-virtkb-module /root/gtklock-virtkb-v5.patch
+          echo "::endgroup::"
           pacman -S --noconfirm wvkbd || pacman -S --noconfirm --overwrite "/etc/xdg/*" oskb || true
           pacman -S --noconfirm rofi-wayland || pacman -S --noconfirm wofi
           pacman -S --noconfirm wlogout || true
@@ -768,6 +778,7 @@ jobs:
           test ! -e /home/user/.config/hypr/hyprland.conf
           test -f /home/user/.config/hypr/hypridle.conf
           test -f /home/user/.config/gtklock/config.ini
+          grep -q '^modules=/usr/lib/gtklock/virtkb-module.so' /home/user/.config/gtklock/config.ini
           test -x /usr/bin/nabu-lock
           test -x /usr/bin/nabu-app-drawer
           test -x /usr/bin/nabu-screenshot
