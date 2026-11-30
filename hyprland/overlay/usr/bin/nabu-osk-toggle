@@ -7,12 +7,22 @@ if pidof wvkbd-mobintl >/dev/null 2>&1 || pidof wvkbd >/dev/null 2>&1; then
     exit 0
 fi
 
+# Catppuccin Mocha palette, translucent baseplate to match the Hyprland theme
+OSK_ARGS=(
+    -L 300
+    -R 14
+    --bg 1e1e2e --bg-alpha 160
+    --fg 313244 --fg-sp 45475a
+    --press 585b70 --press-sp 6c7086
+    --text cdd6f4 --text-sp cba6f7
+)
+
 # If wvkbd is installed, prioritize wvkbd
 if command -v wvkbd-mobintl >/dev/null 2>&1; then
-    wvkbd-mobintl -L 300 &
+    wvkbd-mobintl "${OSK_ARGS[@]}" &
     exit 0
 elif command -v wvkbd >/dev/null 2>&1; then
-    wvkbd -L 300 &
+    wvkbd "${OSK_ARGS[@]}" &
     exit 0
 fi
 

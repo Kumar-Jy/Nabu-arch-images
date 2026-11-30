@@ -250,4 +250,6 @@ hl.window_rule({
 hl.layer_rule({
     name  = "abovelock",
     match = { namespace = "^wvkbd$" },
+    blur  = true,
+    ignore_alpha = 0.2,
 })
