@@ -1,0 +1,6 @@
+[core]
+aout=alsa
+audio-resampler=speex
+
+[alsa]
+alsa-audio-device=pipewire
