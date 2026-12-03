@@ -397,7 +397,7 @@ jobs:
           # gnome-shell-calendar-server links against but gnome-shell does not
           # pull in as a hard dependency (it crashed on missing sonames).
           pacman -S --noconfirm upower gdm gnome-menus gnome-backgrounds gnome-control-center gnome-keyring nautilus xdg-desktop-portal-gnome gnome-console pipewire pipewire-pulse pipewire-jack wireplumber pipewire-libcamera gst-plugin-pipewire gst-plugin-libcamera gst-plugins-good libcamera-tools noto-fonts flatpak gnome-software loupe gnome-text-editor evolution-data-server
-          pacman -S --noconfirm nabu-tablet-mode camera-studio system-monitor nabu-torch
+          pacman -S --noconfirm nabu-tablet-mode camera-studio system-monitor nabu-torch camera-bridge
           EOF
 
       - name: Apply DE overlay
@@ -572,7 +572,7 @@ jobs:
             fi
             sleep 5
           done
-          pacman -S --noconfirm upower bluedevil breeze breeze-gtk discover drkonqi kde-gtk-config kdecoration kdeplasma-addons kinfocenter kscreen kwallet-pam plasma-browser-integration plasma-desktop plasma-nm plasma-pa plasma-systemmonitor plasma-vault plasma-workspace powerdevil print-manager qqc2-breeze-style sddm-kcm spectacle systemsettings xdg-desktop-portal-kde pipewire pipewire-pulse pipewire-jack wireplumber pipewire-libcamera gst-plugin-pipewire gst-plugin-libcamera gst-plugins-good libcamera-tools noto-fonts plasma-keyboard gwenview konsole dolphin ark kate qt6-multimedia-ffmpeg flatpak sddm-nabu nabu-tablet-mode nabu-autobrightness camera-studio system-monitor nabu-torch stylus-popup plasma-keyboard-full-layout
+          pacman -S --noconfirm upower bluedevil breeze breeze-gtk discover drkonqi kde-gtk-config kdecoration kdeplasma-addons kinfocenter kscreen kwallet-pam plasma-browser-integration plasma-desktop plasma-nm plasma-pa plasma-systemmonitor plasma-vault plasma-workspace powerdevil print-manager qqc2-breeze-style sddm-kcm spectacle systemsettings xdg-desktop-portal-kde pipewire pipewire-pulse pipewire-jack wireplumber pipewire-libcamera gst-plugin-pipewire gst-plugin-libcamera gst-plugins-good libcamera-tools noto-fonts plasma-keyboard gwenview konsole dolphin ark kate qt6-multimedia-ffmpeg flatpak sddm-nabu nabu-tablet-mode nabu-autobrightness camera-studio system-monitor nabu-torch camera-bridge stylus-popup plasma-keyboard-full-layout
           systemctl --global enable nabu-autobrightness.service
           systemctl --global enable stylus-popup.service || true
           EOF
@@ -732,7 +732,7 @@ jobs:
             fi
             sleep 5
           done
-          pacman -S --noconfirm hyprland hyprlock hypridle hyprpaper hyprcursor xdg-desktop-portal-hyprland waybar swaync kitty pipewire pipewire-pulse pipewire-jack wireplumber pipewire-libcamera gst-plugin-pipewire gst-plugin-libcamera gst-plugins-good libcamera-tools brightnessctl ttf-jetbrains-mono ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji otf-font-awesome python-gobject python-dbus polkit-kde-agent sddm-nabu nabu-tablet-mode nabu-autobrightness camera-studio system-monitor nabu-torch stylus-popup nautilus gvfs file-roller blueman network-manager-applet starship fastfetch breeze-gtk breeze-cursors gtklock nwg-drawer grim slurp wl-clipboard libnotify papirus-icon-theme
+          pacman -S --noconfirm hyprland hyprlock hypridle hyprpaper hyprcursor xdg-desktop-portal-hyprland waybar swaync kitty pipewire pipewire-pulse pipewire-jack wireplumber pipewire-libcamera gst-plugin-pipewire gst-plugin-libcamera gst-plugins-good libcamera-tools brightnessctl ttf-jetbrains-mono ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji otf-font-awesome python-gobject python-dbus polkit-kde-agent sddm-nabu nabu-tablet-mode nabu-autobrightness camera-studio system-monitor nabu-torch camera-bridge stylus-popup nautilus gvfs file-roller blueman network-manager-applet starship fastfetch breeze-gtk breeze-cursors gtklock nwg-drawer grim slurp wl-clipboard libnotify papirus-icon-theme
           pacman -S --noconfirm --needed base-devel git gtk3 go
           gtklock --version | grep -q '^gtklock v5'
           echo "::group::Build gtklock virtual keyboard module for gtklock 5"
