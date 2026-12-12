@@ -469,6 +469,12 @@ jobs:
           sudo mkdir -p ./esp-mount/EFI
           sudo cp -r ./efi/* ./esp-mount/EFI/
           sudo umount ./esp-mount
+
+          # Single-boot ESP omits EFI/android so rEFInd does not show a stale Android entry.
+          cp ./images/esp.img ./images/esp-single.img
+          sudo mount -o loop ./images/esp-single.img ./esp-mount/
+          sudo rm -rf ./esp-mount/EFI/android
+          sudo umount ./esp-mount
           rmdir ./esp-mount
 
       - name: Copy flash scripts
@@ -645,6 +651,12 @@ jobs:
           sudo mount -o loop ./images/esp.img ./esp-mount/
           sudo mkdir -p ./esp-mount/EFI
           sudo cp -r ./efi/* ./esp-mount/EFI/
+          sudo umount ./esp-mount
+
+          # Single-boot ESP omits EFI/android so rEFInd does not show a stale Android entry.
+          cp ./images/esp.img ./images/esp-single.img
+          sudo mount -o loop ./images/esp-single.img ./esp-mount/
+          sudo rm -rf ./esp-mount/EFI/android
           sudo umount ./esp-mount
           rmdir ./esp-mount
 
@@ -847,6 +859,12 @@ jobs:
           sudo mount -o loop ./images/esp.img ./esp-mount/
           sudo mkdir -p ./esp-mount/EFI
           sudo cp -r ./efi/* ./esp-mount/EFI/
+          sudo umount ./esp-mount
+
+          # Single-boot ESP omits EFI/android so rEFInd does not show a stale Android entry.
+          cp ./images/esp.img ./images/esp-single.img
+          sudo mount -o loop ./images/esp-single.img ./esp-mount/
+          sudo rm -rf ./esp-mount/EFI/android
           sudo umount ./esp-mount
           rmdir ./esp-mount
 

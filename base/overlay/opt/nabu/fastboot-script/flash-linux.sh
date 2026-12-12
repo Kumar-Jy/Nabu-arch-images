@@ -41,6 +41,9 @@ else
     echo "==> Using single-boot partition layout (userdata + cust)"
     ROOT_PART="userdata"
     ESP_PART="cust"
+    if [ -f "$IMAGES_DIR/esp-single.img" ]; then
+        ESP="$IMAGES_DIR/esp-single.img"
+    fi
 fi
 
 # 1. Flash UEFI image to boot partition (both slots)

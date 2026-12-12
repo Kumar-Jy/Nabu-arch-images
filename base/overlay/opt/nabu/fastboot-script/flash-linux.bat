@@ -45,6 +45,9 @@ if not errorlevel 1 (
 
 if "%ROOT_PART%"=="userdata" (
     echo Using single-boot partition layout ^(userdata + cust^)
+    if exist "%IMAGES_DIR%esp-single.img" (
+        set "ESP=%IMAGES_DIR%esp-single.img"
+    )
 )
 
 if exist "%UEFI%" (
