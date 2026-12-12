@@ -99,8 +99,6 @@ else
     fi
     if ! grep -q 'mem_sleep_default=' /etc/cmdline.d/root.conf; then
         sed -i 's/$/ mem_sleep_default=s2idle/' /etc/cmdline.d/root.conf
-    else
-        sed -i -E 's/mem_sleep_default=[^[:space:]]+/mem_sleep_default=s2idle/g' /etc/cmdline.d/root.conf
     fi
 fi
 

@@ -4,6 +4,13 @@ All notable changes to **Arch Linux ARM for Xiaomi Pad 5 (nabu)** are documented
 
 ---
 
+## [Unreleased]
+
+- **Kernel 7.3.8-0:** Updated installer default from `7.3.6-1` to `7.3.8-0` (latest in `[nabu]` from `nabu-pkgs`).
+- **Boot / Sleep:** Preserve any existing `mem_sleep_default=` kernel parameter in `/etc/cmdline.d/root.conf` during `uki-regenerate`.
+
+---
+
 ## [Build 2026-11-28]
 
 ### ⚙️ Kernel & Boot
