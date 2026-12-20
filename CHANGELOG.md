@@ -4,10 +4,23 @@ All notable changes to **Arch Linux ARM for Xiaomi Pad 5 (nabu)** are documented
 
 ---
 
-## [Unreleased]
+## [Build 2026-12-20]
 
-- **Kernel 7.3.8-0:** Updated installer default from `7.3.6-1` to `7.3.8-0` (latest in `[nabu]` from `nabu-pkgs`).
+### ⚙️ Kernel & Boot
+- **Kernel 7.3.10-0:** Updated installer default from `7.3.6-1` to `7.3.10-0` (latest in `[nabu]` from `nabu-pkgs`), bringing Linux 7.3.10 stable updates and BMS/SMB5 battery charge threshold (`charge_control_start_threshold` / `charge_control_end_threshold`) & charging status settle fixes.
 - **Boot / Sleep:** Preserve any existing `mem_sleep_default=` kernel parameter in `/etc/cmdline.d/root.conf` during `uki-regenerate`.
+
+### 🧩 Installer
+- Added rEFInd touchscreen support (`NvtTouch`) with auto panel detection.
+- Repacked `uefi.img` with updated `SM8150_EFI.fd` and added a single-boot ESP image (`esp-single.img`).
+- Added single- and multi-boot kernel/UKI update support in `nabu-arch-rEFInd.zip`, replacing stale DBKP firmware on re-patch and preserving user `refind.conf`.
+
+### 🖥️ Desktop & Apps
+- **camera-bridge:** Installed in GNOME, KDE, and Hyprland images.
+- **VLC / mpv:** Added default `vlcrc` and `mpv.conf` in skel for PipeWire/VA-API seek stability.
+
+### 🖥️ Hyprland
+- Added touch-friendly app drawer, screenshot scripts, Catppuccin-themed/blurred `wvkbd`, `nabu_wallpaper.jpg` default wallpaper, and patched `gtklock` virtual keyboard for v5 ABI.
 
 ---
 
