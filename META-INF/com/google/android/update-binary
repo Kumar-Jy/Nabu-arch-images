@@ -13,12 +13,20 @@ ui_print() {
   fi
 }
 
-abort() { ui_print "$1"; exit 1; }
+step=0
+heading() {
+  step=$((step + 1))
+  ui_print "----------------------------------------"
+  ui_print "[$step] $1"
+}
+
+abort() { ui_print "Error: $1"; exit 1; }
 
 part=/dev/block/by-name
 linux_part=$part/linux
 esp_part=$part/esp
 single_boot=false
+created_dev_fd=false
 pkg_dir=
 mkdir -p /dev/tmp || abort "Cannot create /dev/tmp"
 tmp=$(mktemp -d /dev/tmp/nabu.XXXXXX) || abort "Cannot create installer workspace"
@@ -29,11 +37,12 @@ dbkp=$tmp/DBKP
 
 cleanup() {
   [ -z "$pkg_dir" ] || rm -rf "$pkg_dir"
+  if $created_dev_fd; then rm -f "$root/dev/fd"; fi
   sync
   for dir in "$esp" "$win" "$root/dev/pts" "$root/dev" "$root/sys" "$root/proc" "$root"; do
     umount "$dir" 2>/dev/null || true
   done
-  # Never remove a workspace with a partition still mounted inside it.
+  # Remove only if no mounts remain.
   grep -q " $tmp/" /proc/mounts
   [ "$?" = 1 ] && rm -rf "$tmp"
 }
@@ -47,20 +56,22 @@ check_multiboot() {
   [ -b "$boot" ] && [ -b "$part/vendor_boot$slot" ] || abort "Missing Android boot partitions"
 }
 
-unzip -o "$ZIPFILE" 'bin/*' -d "$tmp" || abort "Cannot extract tools"
-unzip -o "$ZIPFILE" 'efi/*' -d "$tmp" || abort "Cannot extract EFI files"
+heading "Prepare Nabu installer"
+unzip -oq "$ZIPFILE" 'bin/*' -d "$tmp" || abort "Cannot extract tools"
+unzip -oq "$ZIPFILE" 'efi/*' -d "$tmp" || abort "Cannot extract EFI files"
 chmod 755 "$tmp"/bin/*
 
 if unzip -l "$ZIPFILE" | grep -qE '[[:space:]]images/rootfs\.img$'; then
-  # Only a full desktop installer may format the dedicated Linux partition.
   check_multiboot
-  ui_print "Installing Arch Linux on $linux_part..."
+  heading "Install Arch Linux"
+  ui_print "Formatting and flashing $linux_part..."
   umount "$linux_part" 2>/dev/null
   blockdev --setrw "$linux_part" || abort "Cannot write Linux partition"
   "$tmp/bin/mke2fs" -t ext4 -F "$linux_part" || abort "Cannot format Linux partition"
   "$tmp/bin/7zzs" e -so "$ZIPFILE" images/rootfs.img > "$linux_part" || abort "Cannot flash rootfs"
   if unzip -l "$ZIPFILE" | grep -qE '[[:space:]]images/boot\.img$'; then
-    unzip -o "$ZIPFILE" images/boot.img -d "$tmp" || abort "Cannot extract boot.img"
+    ui_print "Flashing boot.img to cust..."
+    unzip -oq "$ZIPFILE" images/boot.img -d "$tmp" || abort "Cannot extract boot.img"
     umount "$part/cust" 2>/dev/null
     "$tmp/bin/mke2fs" -t ext4 -F "$part/cust" || abort "Cannot format cust"
     dd if="$tmp/images/boot.img" of="$part/cust" bs=4M || abort "Cannot flash cust"
@@ -68,16 +79,18 @@ if unzip -l "$ZIPFILE" | grep -qE '[[:space:]]images/rootfs\.img$'; then
   mkdir -p "$esp"
   mount "$esp_part" "$esp" || abort "Cannot mount ESP"
 else
-  # Fastboot single boot uses userdata/cust. Never fall back on a partial layout.
+  heading "Check Arch installation"
   mode=rw
   if [ ! -e "$linux_part" ] && [ ! -e "$esp_part" ]; then
     single_boot=true
     linux_part=$part/userdata
     esp_part=$part/cust
     mode=ro
+    ui_print "Single boot: userdata + cust"
     [ -b "$linux_part" ] && [ -b "$esp_part" ] || abort "Missing userdata or cust"
   else
     check_multiboot
+    ui_print "Multi-boot: linux + esp"
   fi
 
   esp=$root/boot/efi
@@ -93,34 +106,49 @@ else
     mount -o remount,rw "$esp_part" "$esp" || abort "Cannot write cust"
   fi
 
-  ui_print "Updating Arch kernel, headers and UKI..."
+  heading "Update kernel and headers"
   mount -t proc proc "$root/proc" || abort "Cannot mount proc"
   mount -t sysfs sysfs "$root/sys" || abort "Cannot mount sysfs"
   mount --bind /dev "$root/dev" || abort "Cannot bind /dev"
   mount -t devpts devpts "$root/dev/pts" || abort "Cannot mount devpts"
+  # DKMS and mkinitcpio need /dev/fd in recovery.
+  if [ ! -e "$root/dev/fd" ]; then
+    ln -s /proc/self/fd "$root/dev/fd" || abort "Cannot create /dev/fd"
+    created_dev_fd=true
+  fi
   pkg_dir=$(mktemp -d "$root/tmp/nabu.XXXXXX") || abort "Cannot stage packages"
-  unzip -o "$ZIPFILE" 'kernel/*.pkg.tar.*' -d "$pkg_dir" || abort "Cannot extract kernel packages"
+  unzip -oq "$ZIPFILE" 'kernel/*.pkg.tar.*' -d "$pkg_dir" || abort "Cannot extract kernel packages"
 
-  # Expand package paths inside Arch. Run its UKI hook just once, checking the result.
-  if ! chroot "$root" /usr/bin/env -i PATH=/usr/bin:/usr/sbin HOME=/root TMPDIR=/tmp \
-    /bin/bash -e -s -- "/tmp/${pkg_dir##*/}" > "$tmp/kernel.log" 2>&1 <<'EOF'
+  run_arch() {
+    chroot "$root" /usr/bin/env -i PATH=/usr/bin:/usr/sbin HOME=/root TMPDIR=/tmp \
+      "$@" > "$tmp/kernel.log" 2>&1 || {
+      while IFS= read -r line; do ui_print "$line"; done < "$tmp/kernel.log"
+      abort "Stage $step failed"
+    }
+  }
+  ui_print "Installing packages and building DKMS modules..."
+  run_arch /bin/bash -e -s -- "/tmp/${pkg_dir##*/}" <<'EOF'
 cd "$1"
 shopt -s nullglob
 packages=(kernel/*.pkg.tar.{xz,zst})
 [[ ${#packages[@]} == 2 ]] || { echo "Expected kernel and headers"; exit 1; }
+pair=$(pacman -Qp "${packages[@]}" | LC_ALL=C sort)
+read -r kernel version <<< "$pair"
+[[ $kernel == linux-nabu* && $pair == "$kernel $version"$'\n'"$kernel-headers $version" ]] ||
+  { echo "Mismatched Nabu kernel and headers"; exit 1; }
 mkdir hooks
 ln -s /dev/null hooks/90-linux-nabu.uki.hook
-pacman -U --noconfirm --hookdir "$PWD/hooks" "${packages[@]}"
-/usr/libexec/nabu/uki-regenerate
-test -s /boot/efi/EFI/arch/arch-linux-nabu.efi
+# Accept kernel conflicts when switching between RC and stable.
+pacman -U --noconfirm --ask 4 --hookdir "$PWD/hooks" "${packages[@]}"
+[[ $(pacman -Q "$kernel" "$kernel-headers") == "$pair" ]] || { echo "Kernel version check failed"; exit 1; }
 EOF
-  then
-    while IFS= read -r line; do ui_print "$line"; done < "$tmp/kernel.log"
-    abort "Kernel or UKI update failed"
-  fi
+  heading "Rebuild Arch boot image (UKI)"
+  run_arch /usr/libexec/nabu/uki-regenerate
+  [ -s "$esp/EFI/arch/arch-linux-nabu.efi" ] || abort "Missing Arch UKI"
 
-  # Preserve the user's menu in both the direct and WinPE copy paths.
+  heading "Prepare rEFInd"
   if [ -f "$esp/EFI/BOOT/refind.conf" ]; then
+    ui_print "Keeping existing refind.conf"
     cp "$esp/EFI/BOOT/refind.conf" "$tmp/efi/BOOT/refind.conf" || abort "Cannot preserve refind.conf"
   fi
   if $single_boot; then
@@ -128,11 +156,11 @@ EOF
     ui_print "Single-boot kernel, UKI and rEFInd updated."
     exit 0
   fi
-  rm -rf "$tmp/efi/arch"  # Keep the tablet's newly generated UKI.
+  rm -rf "$tmp/efi/arch"
 fi
 
-ui_print "Preparing DBKP for boot$slot..."
-unzip -o "$ZIPFILE" 'DBKP/*' -d "$tmp" || abort "Cannot extract DBKP"
+heading "Patch boot$slot with DBKP"
+unzip -oq "$ZIPFILE" 'DBKP/*' -d "$tmp" || abort "Cannot extract DBKP"
 cd "$dbkp" || abort "Missing DBKP directory"
 chmod 755 magiskboot DualBootKernelPatcher
 [ -s empty_vendor_boot.img ] || abort "Missing empty_vendor_boot.img"
@@ -143,6 +171,7 @@ fi
 dd if="$boot" of=boot.img bs=4M || abort "Cannot read boot$slot"
 backup=/sdcard/boot_backup$slot.img
 if [ ! -e "$backup" ]; then
+  ui_print "Backing up boot$slot to $backup"
   cp boot.img "$backup.tmp" && mv "$backup.tmp" "$backup" || abort "Cannot back up boot$slot"
 fi
 ./magiskboot unpack -h boot.img || abort "Cannot unpack Android boot image"
@@ -151,9 +180,9 @@ fd_size=$(stat -c %s "$fd")
 [ "$fd_size" = 3145728 ] || abort "Invalid Nabu firmware size"
 ./DualBootKernelPatcher kernel "$fd" patchedKernel DualBoot.*.cfg ShellCode.*.bin ||
   abort "Cannot patch Android kernel"
-# DBKP can retain the previous FD on re-patch. Only replace a verified Nabu
-# trailer: the original header stores base, FD size and kernel length at 0x20.
+# Verify the DBKP header at 0x20 before replacing a stale FD.
 if ! tail -c "$fd_size" patchedKernel | cmp -s - "$fd"; then
+  ui_print "Replacing previous UEFI firmware..."
   set -- $(od -An -tu4 -j32 -N24 kernel)
   [ "$#" = 6 ] && [ "$1:$2:$3:$4:$6" = "2680160256:0:$fd_size:0:0" ] &&
     [ "$5" -gt 0 ] && [ "$(stat -c %s kernel)" = "$(($5 + fd_size))" ] &&
@@ -171,11 +200,15 @@ mv patchedKernel kernel || abort "Missing patched kernel"
 BCD=$esp/EFI/Microsoft/Boot/BCD
 blockdev --setrw "$boot" || abort "Cannot write boot$slot"
 if [ -f "$BCD" ] && ! "$tmp/bin/bcdctl" --check "$BCD" 2>/dev/null | grep -q testsigning; then
-  ui_print "Staging WinPE and boot images for Windows setup..."
+  heading "Stage rEFInd and WinPE"
   [ -s uefi.img ] || abort "Missing uefi.img"
   mkdir -p "$win"
-  mount.ntfs "$part/win" "$win" || abort "Cannot mount Windows"
-  unzip -o "$ZIPFILE" 'installer/*' -d "$win" || abort "Cannot extract WinPE installer"
+  if grep -q "^$(readlink -f "$part/win") /win " /proc/mounts; then
+    mount --bind /win "$win" || abort "Cannot reuse TWRP Windows mount"
+  else
+    mount.ntfs "$part/win" "$win" || abort "Cannot mount Windows"
+  fi
+  unzip -oq "$ZIPFILE" 'installer/*' -d "$win" || abort "Cannot extract WinPE installer"
   stage=$win/installer
   mkdir -p "$stage/efi"
   cp -rf "$tmp/efi/." "$stage/efi/" || abort "Cannot stage EFI"
@@ -183,15 +216,28 @@ if [ -f "$BCD" ] && ! "$tmp/bin/bcdctl" --check "$BCD" 2>/dev/null | grep -q tes
     cp -rf "$esp/EFI/arch" "$stage/efi/" || abort "Cannot stage Arch UKI"
   fi
   cp boot.img "$stage/stockboot.img" && cp new-boot.img "$stage/boot.img" || abort "Cannot stage boot images"
+  [ -s "$stage/pe.img" ] && [ "$(stat -c %s "$stage/pe.img")" -le "$(blockdev --getsize64 "$esp_part")" ] ||
+    abort "WinPE image missing or too large for ESP"
+  sync
   umount "$esp" || abort "Cannot unmount ESP"
+  esp_dev=$(readlink -f "$esp_part") || abort "Cannot resolve ESP device"
+  if grep -q "^$esp_dev /esp " /proc/mounts; then
+    umount /esp || abort "Unmount ESP in TWRP before retrying"
+  fi
+  if grep -q "^$esp_dev " /proc/mounts; then
+    abort "ESP still mounted; refusing to overwrite it"
+  fi
+  heading "Back up ESP and flash WinPE"
   dd if="$esp_part" of=/sdcard/esp_backup.img bs=64M || abort "Cannot back up ESP"
   dd if="$stage/pe.img" of="$esp_part" bs=64M || abort "Cannot flash WinPE"
   dd if=uefi.img of="$boot" bs=4M || abort "Cannot flash UEFI"
 else
+  heading "Install rEFInd and flash boot$slot"
   mkdir -p "$esp/EFI"
   cp -rf "$tmp/efi/." "$esp/EFI/" || abort "Cannot install EFI files"
   dd if=new-boot.img of="$boot" bs=4M || abort "Cannot flash boot$slot"
 fi
+heading "Flash vendor_boot$slot"
 dd if=empty_vendor_boot.img of="$part/vendor_boot$slot" bs=4M || abort "Cannot flash vendor_boot$slot"
 cd /
 ui_print "Kernel and EFI installation complete."
