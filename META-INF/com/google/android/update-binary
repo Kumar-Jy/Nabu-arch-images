@@ -119,6 +119,10 @@ EOF
     abort "Kernel or UKI update failed"
   fi
 
+  # Preserve the user's menu in both the direct and WinPE copy paths.
+  if [ -f "$esp/EFI/BOOT/refind.conf" ]; then
+    cp "$esp/EFI/BOOT/refind.conf" "$tmp/efi/BOOT/refind.conf" || abort "Cannot preserve refind.conf"
+  fi
   if $single_boot; then
     cp -rf "$tmp/efi/BOOT/." "$esp/EFI/BOOT/" || abort "Cannot update rEFInd"
     ui_print "Single-boot kernel, UKI and rEFInd updated."
@@ -142,8 +146,24 @@ if [ ! -e "$backup" ]; then
   cp boot.img "$backup.tmp" && mv "$backup.tmp" "$backup" || abort "Cannot back up boot$slot"
 fi
 ./magiskboot unpack -h boot.img || abort "Cannot unpack Android boot image"
-./DualBootKernelPatcher kernel *_EFI.fd patchedKernel DualBoot.*.cfg ShellCode.*.bin ||
+fd=SM8150_EFI.fd
+fd_size=$(stat -c %s "$fd")
+[ "$fd_size" = 3145728 ] || abort "Invalid Nabu firmware size"
+./DualBootKernelPatcher kernel "$fd" patchedKernel DualBoot.*.cfg ShellCode.*.bin ||
   abort "Cannot patch Android kernel"
+# DBKP can retain the previous FD on re-patch. Only replace a verified Nabu
+# trailer: the original header stores base, FD size and kernel length at 0x20.
+if ! tail -c "$fd_size" patchedKernel | cmp -s - "$fd"; then
+  set -- $(od -An -tu4 -j32 -N24 kernel)
+  [ "$#" = 6 ] && [ "$1:$2:$3:$4:$6" = "2680160256:0:$fd_size:0:0" ] &&
+    [ "$5" -gt 0 ] && [ "$(stat -c %s kernel)" = "$(($5 + fd_size))" ] &&
+    [ "$(stat -c %s patchedKernel)" = "$(($5 + fd_size))" ] &&
+    [ "$(dd if=kernel bs=1 skip=$(($5 + 40)) count=4 2>/dev/null)" = "_FVH" ] ||
+    abort "Unrecognized DBKP layout; refusing to replace firmware"
+  head -c "$5" patchedKernel > kernel.new && cat "$fd" >> kernel.new &&
+    mv kernel.new patchedKernel || abort "Cannot replace old firmware"
+  tail -c "$fd_size" patchedKernel | cmp -s - "$fd" || abort "Firmware verification failed"
+fi
 mv patchedKernel kernel || abort "Missing patched kernel"
 ./magiskboot repack boot.img || abort "Cannot repack Android boot image"
 [ -s new-boot.img ] || abort "Missing patched boot image"
