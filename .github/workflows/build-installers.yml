@@ -163,30 +163,51 @@ jobs:
           EOF
 
       - name: Install kernel and headers
+        env:
+          NIGHTLY_URL: ${{ inputs.nightly_kernel_url }}
+          KERNEL_VERSION: ${{ inputs.kernel_version }}
         run: |
-          if [ -n "${{ inputs.nightly_kernel_url }}" ]; then
-            echo "Downloading nightly kernel from ${{ inputs.nightly_kernel_url }}"
-            curl -fL --retry 3 -o kernel-nightly.zip "${{ inputs.nightly_kernel_url }}"
-            rm -rf kernel-nightly
-            unzip -o kernel-nightly.zip -d kernel-nightly
-            sudo mkdir -p ./mountpoint/root/kernel-nightly
-            sudo cp kernel-nightly/*.pkg.tar.* ./mountpoint/root/kernel-nightly/
-            sudo arch-chroot ./mountpoint bash -c "pacman -U --noconfirm /root/kernel-nightly/*.pkg.tar.*"
-          elif [ -z "${{ inputs.kernel_version }}" ]; then
-            sudo arch-chroot ./mountpoint bash -c "pacman -S --noconfirm linux-nabu linux-nabu-headers"
-          else
-            sudo arch-chroot ./mountpoint bash -c "
-              set -e
-              BASE=https://github.com/Kumar-Jy/nabu-pkgs/releases/download/repo
-              for pkg in linux-nabu linux-nabu-headers; do
-                url=\$BASE/\${pkg}-${{ inputs.kernel_version }}-aarch64.pkg.tar.xz
-                echo \"Downloading \$url\"
-                curl -fL --retry 3 -o /tmp/\${pkg}.pkg.tar.xz \"\$url\"
+          set -euo pipefail
+          mkdir kernel
+          if [ -n "$NIGHTLY_URL" ]; then
+            curl -fL --retry 3 -o kernel-nightly.zip "$NIGHTLY_URL"
+            unzip -q kernel-nightly.zip -d kernel-nightly
+            find kernel-nightly -type f \( -name 'linux-nabu*.pkg.tar.xz' -o -name 'linux-nabu*.pkg.tar.zst' \) -exec cp -t kernel/ {} +
+          elif [ -z "$KERNEL_VERSION" ]; then
+            sudo arch-chroot ./mountpoint pacman -Spdd --print-format '%l' linux-nabu linux-nabu-headers |
+              while read -r url; do
+                curl -fL --retry 3 -o "kernel/${url##*/}" "$url"
               done
-              pacman -U --noconfirm /tmp/linux-nabu.pkg.tar.xz /tmp/linux-nabu-headers.pkg.tar.xz
-            "
+          else
+            base=https://github.com/Kumar-Jy/nabu-pkgs/releases/download/repo
+            for pkg in linux-nabu linux-nabu-headers; do
+              file="${pkg}-${KERNEL_VERSION}-aarch64.pkg.tar"
+              curl -fL --retry 3 --remove-on-error -o "kernel/$file.xz" "$base/$file.xz" ||
+                curl -fL --retry 3 -o "kernel/$file.zst" "$base/$file.zst"
+            done
           fi
+          # Install exactly the pair that recovery will receive, before clearing pacman's cache.
+          sudo cp -r kernel ./mountpoint/nabu-kernel
+          sudo arch-chroot ./mountpoint bash -e <<'EOF'
+          packages=(/nabu-kernel/*.pkg.tar.*)
+          [[ ${#packages[@]} == 2 ]] || { echo "Expected a kernel and headers"; exit 1; }
+          pair=$(pacman -Qp "${packages[@]}" | LC_ALL=C sort)
+          echo "$pair"
+          read -r name version <<< "$pair"
+          [[ $name == linux-nabu* && $pair == "$name $version"$'\n'"$name-headers $version" ]] ||
+            { echo "Mismatched kernel and headers"; exit 1; }
+          pacman -U --noconfirm "${packages[@]}"
+          EOF
+          sudo rm -rf ./mountpoint/nabu-kernel
 
+      - name: Save packages for the rEFInd installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: nabu-kernel-packages
+          path: kernel/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 2
 
       - name: Install alsa ucm config
         run: |
@@ -483,18 +504,42 @@ jobs:
           cp ./repo/base/overlay/opt/nabu/fastboot-script/flash-linux.sh .
           chmod +x flash-linux.sh
 
+      - name: Download matching kernel and headers
+        uses: actions/download-artifact@v8
+        with:
+          name: nabu-kernel-packages
+          path: kernel
+
+      - name: Package and verify the TWRP update ZIP
+        run: |
+          set -euo pipefail
+          recovery=META-INF/com/google/android
+          chmod 755 "$recovery/update-binary"
+          dash -n "$recovery/update-binary"
+          test "$(head -n1 "$recovery/update-binary")" = '#!/sbin/sh'
+          zip -q -5 -r nabu-arch-rEFInd.zip META-INF bin DBKP efi installer kernel -x 'efi/arch/*'
+          unzip -tq nabu-arch-rEFInd.zip
+          entries=$(unzip -Z1 nabu-arch-rEFInd.zip)
+          for file in "$recovery/update-binary" "$recovery/updater-script" \
+              bin/bcdctl DBKP/DualBootKernelPatcher DBKP/DualBoot.Sm8150.cfg \
+              DBKP/ShellCode.NabuPStore.bin DBKP/magiskboot DBKP/SM8150_EFI.fd \
+              DBKP/uefi.img DBKP/empty_vendor_boot.img installer/pe.img \
+              installer/install.bat installer/sta.exe efi/BOOT/bootaa64.efi efi/BOOT/refind.conf; do
+            test -s "$file" && grep -Fxq "$file" <<< "$entries" || { echo "Missing $file"; exit 1; }
+          done
+          test "$(grep -Ec '^kernel/[^/]+\.pkg\.tar\.(xz|zst)$' <<< "$entries")" -eq 2
+          if grep -Eq '^(images/|efi/arch/)' <<< "$entries"; then
+            echo "Unexpected partition image or prebuilt UKI in update ZIP"
+            exit 1
+          fi
+
       - name: Upload rEFInd artifact
         uses: actions/upload-artifact@v7
         with:
-          name: nabu-arch-rEFInd
-          path: |
-            bin
-            DBKP
-            efi
-            installer
-            META-INF
+          path: nabu-arch-rEFInd.zip
+          archive: false
+          if-no-files-found: error
           retention-days: 90
-          compression-level: 5
 
       - name: Upload UEFI boot image artifact
         uses: actions/upload-artifact@v7

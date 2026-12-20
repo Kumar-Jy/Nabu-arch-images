@@ -196,8 +196,8 @@ jobs:
           > **Attached Release Assets:**
           > - \`arch-nabu-installer-hyprland.zip\` — Direct TWRP-flashable installer zip for Hyprland Touch Edition
           > - \`arch-nabu-rootfs-base.img.gz\` — Base Arch Linux ARM rootfs image (compressed ext4)
-          > - \`nabu-arch-rEFInd.zip\` — Multi-boot UEFI bootloader
-          > - \`uefi.img\` — UEFI boot image for single-boot / fastboot flashing
+          > - \`nabu-arch-rEFInd.zip\` — TWRP kernel and rEFInd update for existing non-atomic Arch installs. Only multi-boot updates DBKP, boot and vendor_boot.
+          > - \`uefi.img\` — Standalone UEFI for Arch-only Fastboot installation. Do not flash manually for dual/triple boot.
           > - \`get-plasma.sh\` / \`get-gnome.sh\` / \`get-hyprland.sh\` / \`get-base.sh\` — Direct CLI download scripts
 
           BODY
@@ -231,6 +231,21 @@ jobs:
           ---
 
           ## 🛠️ Quick Installation Guide
+
+          ### Arch Linux only (Fastboot)
+
+          **Use the Fastboot installer only for single boot.** It replaces both Android boot slots
+          and overwrites `userdata` and `cust` on the stock partition layout. Back up your data first.
+
+          1. Extract the full `arch-nabu-installer-*.zip` for your desktop edition.
+          2. Enter Fastboot with Power + Volume Down and connect the tablet to your PC.
+          3. Run `bash flash-linux.sh` on Linux or `flash-linux.bat` on Windows.
+             The script flashes the bundled `DBKP/uefi.img` and single-boot ESP.
+
+          ### Keep Android or Windows (Hybrid TWRP)
+
+          Do not run the Fastboot installer or manually flash `uefi.img`. The command below
+          only starts TWRP. The installer handles temporary WinPE boot automatically when needed.
 
           > [!NOTE]
           > For a triple-boot setup (Windows + Android + Linux), Windows must be installed before Arch Linux.
@@ -307,6 +322,15 @@ jobs:
       - name: Install release tools
         run: sudo apt-get update && sudo apt-get install -y zip unzip pigz jq curl
 
+      - name: Download the original TWRP ZIP from the selected build
+        uses: actions/download-artifact@v8
+        with:
+          pattern: nabu-arch-rEFInd*
+          run-id: ${{ needs.upload-non-atomic.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: refind-artifact
+          skip-decompress: true
+
       - name: Prepare standalone release assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -315,8 +339,13 @@ jobs:
           REPO="${{ github.repository }}"
           mkdir -p release-assets
 
-          echo "Fetching rEFInd bootloader..."
-          curl -fL --retry 3 "https://nightly.link/$REPO/actions/runs/$RUN_ID/nabu-arch-rEFInd.zip" -o release-assets/nabu-arch-rEFInd.zip || true
+          mv refind-artifact/* release-assets/nabu-arch-rEFInd.zip
+          unzip -tq release-assets/nabu-arch-rEFInd.zip
+          entries=$(unzip -Z1 release-assets/nabu-arch-rEFInd.zip)
+          grep -Fxq 'META-INF/com/google/android/update-binary' <<< "$entries"
+          grep -Fxq 'META-INF/com/google/android/updater-script' <<< "$entries"
+          test "$(grep -Ec '^kernel/[^/]+\.pkg\.tar\.(xz|zst)$' <<< "$entries")" -eq 2
+          grep -qx 'DBKP/empty_vendor_boot.img' <<< "$entries"
 
           if [ -f DBKP/uefi.img ]; then
             cp DBKP/uefi.img release-assets/uefi.img

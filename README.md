@@ -10,7 +10,7 @@
 
 - Xiaomi Pad 5 (nabu)
 - Unlocked bootloader
-- [Hybrid TWRP](https://github.com/Kumar-Jy/twrp_device_xiaomi_nabu/releases/tag/mod-hybrid)
+- Android Platform Tools (`fastboot`) for single boot, or [Hybrid TWRP](https://github.com/Kumar-Jy/twrp_device_xiaomi_nabu/releases/tag/mod-hybrid) for dual/triple boot
 - Installer zip from [Releases](https://github.com/Kumar-Jy/Nabu-arch-images/releases/tag/arch-nabu):
   - `arch-nabu-installer-hyprland.zip`
   - `arch-nabu-installer-plasma.zip`
@@ -46,17 +46,24 @@
 
 ## Installation
 
-### Single boot (fastboot)
+**Use the Fastboot installer only if you want Arch Linux as your only OS.**
+To keep Android or Windows, follow [Dual / triple boot (TWRP)](#dual--triple-boot-twrp).
+Do not run `flash-linux.sh` or `flash-linux.bat` on a multi-boot setup.
 
-1. Unzip the installer.
+### Single boot (Fastboot)
+
+This method replaces both Android boot slots with the standalone `DBKP/uefi.img`
+and overwrites `userdata` and `cust` on the stock partition layout. Back up your data first.
+
+1. Extract the full `arch-nabu-installer-*.zip` for your desktop edition.
 2. Boot fastboot: Power + Volume Down.
-3. Run `flash-linux.sh` or `flash-linux.bat`.
+3. Run `bash flash-linux.sh` on Linux or `flash-linux.bat` on Windows.
 
-Manual:
+Alternatively, from the extracted folder on a stock partition layout:
 
 ```bash
 fastboot flash boot_ab DBKP/uefi.img
-fastboot flash cust images/esp.img
+fastboot flash cust images/esp-single.img
 fastboot flash userdata images/rootfs.img
 fastboot reboot
 ```
@@ -66,6 +73,8 @@ Single boot uses `userdata` for rootfs and `cust` for ESP.
 ### Dual / triple boot (TWRP)
 
 For dual boot with Android, or triple boot with Windows + Android + Linux.
+The `fastboot boot` command below starts recovery temporarily. Do not manually
+flash `uefi.img` to either boot slot for this setup.
 
 1. Boot [hybrid TWRP](https://github.com/Kumar-Jy/twrp_device_xiaomi_nabu/releases/tag/mod-hybrid):
 
@@ -90,7 +99,7 @@ Installer actions:
 - Format `linux` as ext4 and extract rootfs.
 - Patch `boot` with DBKP + UEFI payload.
 - Set up ESP with rEFInd and the UKI.
-- Secure Boot: flash `uefi.img` once for WinPE.
+- If Windows setup requires WinPE, the installer temporarily flashes `DBKP/uefi.img` automatically.
 - Keep stock boot as failure fallback, then flash patched boot.
 
 Dual/triple boot uses `linux` for rootfs and `esp` for ESP.
@@ -103,6 +112,10 @@ Dual/triple boot uses `linux` for rootfs and `esp` for ESP.
 
 ## Kernel updates
 
+### TWRP: kernel and rEFInd
+
+Flash `nabu-arch-rEFInd.zip` in TWRP to update the kernel, headers, UKI and rEFInd on an existing Arch install.
+
 ### Repo update (`[nabu]`, recommended)
 - run this command for official update
 
@@ -112,7 +125,7 @@ sudo pacman -Syu linux-nabu linux-nabu-headers
 - after successfully booted into new kernel run this to cleanup older kernel
 
 ```bash
-sudo nabu-kclean
+sudo kclean
 ```
 
 ### Custom / offline package
@@ -122,10 +135,9 @@ or your own build.
 
 ```bash
 sudo pacman -U linux-nabu-<version>-aarch64.pkg.tar.xz
-sudo nabu-boot-repair
 ```
 
-Preview cleanup with `sudo nabu-kclean --dry-run`.
+Preview cleanup with `sudo kclean`.
 
 If the tablet will not boot after an update, see [Troubleshooting](TROUBLESHOOTING.md).
 
