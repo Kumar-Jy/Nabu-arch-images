@@ -3,7 +3,7 @@
     "data": [
       {
         "allowSdrSoftwareBrightness": false,
-        "autoRotation": "InTabletMode",
+        "autoRotation": "Always",
         "brightness": 1,
         "colorPowerTradeoff": "PreferAccuracy",
         "colorProfileSource": "EDID",
