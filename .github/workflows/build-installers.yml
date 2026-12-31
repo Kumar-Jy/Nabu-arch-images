@@ -8,9 +8,9 @@ on:
         type: boolean
         default: false
       kernel_version:
-        description: "Kernel version to install (e.g. 7.3.10-0); empty = latest in [nabu] repo"
+        description: "Kernel version to install (e.g. 7.4.0-1); empty = latest in [nabu] repo"
         type: string
-        default: "7.3.10-0"
+        default: "7.4.0-1"
         required: false
       nightly_kernel_url:
         description: "URL to a ZIP containing kernel/headers (nightly.link); empty = use repo/version"
@@ -174,13 +174,18 @@ jobs:
             unzip -q kernel-nightly.zip -d kernel-nightly
             find kernel-nightly -type f \( -name 'linux-nabu*.pkg.tar.xz' -o -name 'linux-nabu*.pkg.tar.zst' \) -exec cp -t kernel/ {} +
           elif [ -z "$KERNEL_VERSION" ]; then
-            sudo arch-chroot ./mountpoint pacman -Spdd --print-format '%l' linux-nabu linux-nabu-headers |
+            sudo arch-chroot ./mountpoint pacman -Spdd --print-format '%l' linux-nabu-rc linux-nabu-rc-headers |
               while read -r url; do
                 curl -fL --retry 3 -o "kernel/${url##*/}" "$url"
               done
           else
             base=https://github.com/Kumar-Jy/nabu-pkgs/releases/download/repo
-            for pkg in linux-nabu linux-nabu-headers; do
+            if [[ "$KERNEL_VERSION" == 7.4.* ]]; then
+              pkgs=(linux-nabu-rc linux-nabu-rc-headers)
+            else
+              pkgs=(linux-nabu linux-nabu-headers)
+            fi
+            for pkg in "${pkgs[@]}"; do
               file="${pkg}-${KERNEL_VERSION}-aarch64.pkg.tar"
               curl -fL --retry 3 --remove-on-error -o "kernel/$file.xz" "$base/$file.xz" ||
                 curl -fL --retry 3 -o "kernel/$file.zst" "$base/$file.zst"

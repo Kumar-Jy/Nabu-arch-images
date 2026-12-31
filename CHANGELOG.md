@@ -4,6 +4,14 @@ All notable changes to **Arch Linux ARM for Xiaomi Pad 5 (nabu)** are documented
 
 ---
 
+## [Build 2026-12-31]
+
+### ⚙️ Kernel & Firmware
+- **Kernel 7.4.0-1:** Updated installer default from `7.3.10-0` to `7.4.0-1` (`linux-nabu-rc` from `[nabu]`), bringing Linux 7.4 final, `nt36523` HyperOS startup sequence, `qcom-spmi-sdam` nvmem range fix (`rtc-pm8xxx` & `qcom-fg`), `xiaomi_keyboard` lid-reopen pinctrl fix, `qcom_smb5` `3.0 A` FCC / `5 s` APSD, and FastRPC error-unwind fixes.
+- **Wi-Fi (`nabu-wifi-mfp`):** Added temporary `WCN3990` `firmware-5.bin` `mfp` bit override in `nabu-pkgs` for full 5 GHz throughput on WPA3 / PMF networks.
+
+---
+
 ## [Build 2026-12-20]
 
 ### ⚙️ Kernel & Boot
